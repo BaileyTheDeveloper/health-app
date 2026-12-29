@@ -631,10 +631,10 @@ function DiaryScreen({ session }: { session: Session }) {
 			<Text accessibilityRole="header" style={styles.title}>Nutrition diary</Text>
 			<TextInput accessibilityLabel="Diary date" style={styles.input} value={localDate} onChangeText={setLocalDate} />
 			<View style={styles.totalsCard}>
-				<Text>Calories: {totals.calories}</Text>
-				<Text>Protein: {totals.proteinG} g</Text>
-				<Text>Carbs: {totals.carbsG} g</Text>
-				<Text>Fat: {totals.fatG} g</Text>
+				<Text>Calories: {formatWholeNutrition(totals.calories)}</Text>
+				<Text>Protein: {formatWholeNutrition(totals.proteinG)} g</Text>
+				<Text>Carbs: {formatWholeNutrition(totals.carbsG)} g</Text>
+				<Text>Fat: {formatWholeNutrition(totals.fatG)} g</Text>
 			</View>
 			<Pressable accessibilityRole="button" onPress={() => navigation.navigate("AddFood")} style={styles.button}><Text style={styles.buttonText}>Add manual food</Text></Pressable>
 			<Text style={styles.sectionTitle}>Log food</Text>
@@ -670,7 +670,7 @@ function DiaryScreen({ session }: { session: Session }) {
 				<View key={entry.id} style={styles.entryCard}>
 					<Text style={styles.entryName}>{entry.foodSnapshot.name ?? "Food"}</Text>
 					<Text>{entry.mealCategory} · {entry.quantity} {entry.selectedUnit}</Text>
-					<Text>{entry.computedNutrients.calories ?? "—"} kcal · {entry.computedNutrients.proteinG ?? "—"} g protein</Text>
+					<Text>{formatWholeNutrition(entry.computedNutrients.calories)} kcal · {formatWholeNutrition(entry.computedNutrients.proteinG)} g protein</Text>
 					<Pressable accessibilityRole="button" onPress={() => void deleteEntry(entry.id)}><Text style={styles.danger}>Delete</Text></Pressable>
 				</View>
 			))}
@@ -853,3 +853,9 @@ const styles = StyleSheet.create({
 		fontSize: 14,
 	},
 });
+
+export function formatWholeNutrition(value: string | number | null | undefined): string {
+	if (value === null || value === undefined || value === "") return "—";
+	const numeric = typeof value === "number" ? value : Number(value);
+	return Number.isFinite(numeric) ? String(Math.round(numeric)) : "—";
+}
