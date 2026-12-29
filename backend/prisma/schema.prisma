@@ -53,6 +53,8 @@ model UserProfile {
   goals       NutritionGoal[]
   foods       Food[]
   diaryEntries DiaryEntry[]
+  favorites   FavoriteFood[]
+  mealPresets MealPreset[]
 
   @@index([deletedAt])
 }
@@ -94,6 +96,8 @@ model Food {
   updatedAt      DateTime      @updatedAt
   deletedAt      DateTime?
   diaryEntries   DiaryEntry[]
+  favorites      FavoriteFood[]
+  presetItems    MealPresetItem[]
 
   @@index([ownerProfileId, deletedAt])
   @@index([provider, externalId])
@@ -119,4 +123,47 @@ model DiaryEntry {
 
   @@index([profileId, localDate, mealCategory])
   @@index([profileId, deletedAt])
+}
+
+model FavoriteFood {
+  id        String   @id @default(cuid())
+  profileId String
+  profile   UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  foodId    String
+  food      Food @relation(fields: [foodId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+
+  @@unique([profileId, foodId])
+  @@index([profileId, deletedAt])
+}
+
+model MealPreset {
+  id          String   @id @default(cuid())
+  profileId   String
+  profile     UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  items       MealPresetItem[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  @@index([profileId, deletedAt])
+}
+
+model MealPresetItem {
+  id               String   @id @default(cuid())
+  presetId         String
+  preset           MealPreset @relation(fields: [presetId], references: [id], onDelete: Cascade)
+  foodId           String
+  food             Food @relation(fields: [foodId], references: [id], onDelete: Restrict)
+  quantity         Decimal @db.Decimal(12, 6)
+  selectedUnit     FoodUnit
+  nutrientSnapshot Json
+  sortOrder        Int
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([presetId, sortOrder])
 }

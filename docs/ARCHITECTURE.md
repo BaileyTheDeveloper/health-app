@@ -89,3 +89,12 @@ Mobile UI -> authenticated REST API -> domain services -> PostgreSQL. Third-part
 - Serving quantities require known serving mass where mass conversion is needed; unknown serving mass is never inferred.
 - Daily totals are recalculated from active, owner-scoped diary entries.
 - Text search and barcode lookup remain deferred to Phase 3.
+
+## Phase 3 nutrition convenience (2026-12-28)
+
+- Open Food Facts text and barcode lookup is server-side through a vendor adapter.
+- Provider lookup is timeout-bounded and returns explicit unavailable/no-result states.
+- Imported provider foods are owner-neutral shared records with provenance; diary entries retain snapshots.
+- Favorites are owner-scoped and unique per user and food.
+- Meal presets contain fixed food quantities and units; logging a preset creates independent diary entries.
+- Provider data may contain missing nutrients and is never completed with invented values.

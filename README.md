@@ -74,3 +74,15 @@ After authentication, open **Nutrition diary** from the Profile screen to:
 
 Text/food-provider search and barcode lookup are not implemented yet.
 
+## Phase 3 preview
+
+The Nutrition diary now includes:
+
+- Open Food Facts text search and barcode lookup
+- Manual provider-result import
+- Owner-scoped favorite foods
+- Reusable meal presets with fixed quantities
+- Logging presets as independent diary entries
+
+Provider outages and no-result states are explicit. Missing nutrients remain missing and are never fabricated.
+

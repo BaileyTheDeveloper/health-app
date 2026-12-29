@@ -37,4 +37,54 @@ export class NutritionController {
   deleteEntry(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
     return this.nutrition.deleteEntry(request.authSubject, id);
   }
+
+  @Get('foods/search')
+  searchProvider(@Req() request: AuthenticatedRequest, @Query('q') q: string) {
+    return this.nutrition.searchProvider(request.authSubject, q);
+  }
+
+  @Get('foods/barcode/:barcode')
+  lookupBarcode(@Req() request: AuthenticatedRequest, @Param('barcode') barcode: string) {
+    return this.nutrition.lookupBarcode(request.authSubject, barcode);
+  }
+
+  @Post('foods/import')
+  importProviderFood(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
+    return this.nutrition.importProviderFood(request.authSubject, body);
+  }
+
+  @Get('favorites')
+  listFavorites(@Req() request: AuthenticatedRequest) {
+    return this.nutrition.listFavorites(request.authSubject);
+  }
+
+  @Put('favorites/:foodId')
+  favoriteFood(@Req() request: AuthenticatedRequest, @Param('foodId') foodId: string) {
+    return this.nutrition.favoriteFood(request.authSubject, foodId);
+  }
+
+  @Delete('favorites/:foodId')
+  unfavoriteFood(@Req() request: AuthenticatedRequest, @Param('foodId') foodId: string) {
+    return this.nutrition.unfavoriteFood(request.authSubject, foodId);
+  }
+
+  @Get('presets')
+  listPresets(@Req() request: AuthenticatedRequest) {
+    return this.nutrition.listPresets(request.authSubject);
+  }
+
+  @Post('presets')
+  createPreset(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
+    return this.nutrition.createPreset(request.authSubject, body);
+  }
+
+  @Delete('presets/:id')
+  deletePreset(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
+    return this.nutrition.deletePreset(request.authSubject, id);
+  }
+
+  @Post('presets/:id/log')
+  logPreset(@Req() request: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.nutrition.logPreset(request.authSubject, id, body);
+  }
 }

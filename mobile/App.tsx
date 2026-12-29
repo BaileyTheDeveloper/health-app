@@ -69,6 +69,25 @@ type DiaryEntry = {
 	};
 };
 
+type ProviderFood = {
+	externalId: string;
+	name: string;
+	barcode: string | null;
+	basisType: "PER_100G";
+	basisQuantity: 100;
+	servingMassG: null;
+	calories: number | null;
+	proteinG: number | null;
+	carbsG: number | null;
+	fatG: number | null;
+};
+
+type Preset = {
+	id: string;
+	name: string;
+	items: Array<{ foodId: string; quantity: string; selectedUnit: string; food: Food }>;
+};
+
 function AuthScreen({
 	mode,
 	setMode,
@@ -469,17 +488,27 @@ function DiaryScreen({ session }: { session: Session }) {
 	const [unit, setUnit] = useState<"GRAM" | "OZ" | "SERVING">("GRAM");
 	const [meal, setMeal] = useState<"BREAKFAST" | "LUNCH" | "DINNER" | "SNACK">("BREAKFAST");
 	const [busy, setBusy] = useState(false);
+	const [searchQuery, setSearchQuery] = useState("");
+	const [barcode, setBarcode] = useState("");
+	const [providerResults, setProviderResults] = useState<ProviderFood[]>([]);
+	const [favorites, setFavorites] = useState<Food[]>([]);
+	const [presets, setPresets] = useState<Preset[]>([]);
+	const [presetName, setPresetName] = useState("");
 
 	const load = async () => {
 		setBusy(true);
 		try {
-			const [foodList, diary] = await Promise.all([
+			const [foodList, diary, favoriteList, presetList] = await Promise.all([
 				apiRequest<Food[]>("/foods", session.access_token),
 				apiRequest<{ entries: DiaryEntry[]; totals: typeof totals }>(`/diary?date=${encodeURIComponent(localDate)}`, session.access_token),
+				apiRequest<Food[]>("/favorites", session.access_token),
+				apiRequest<Preset[]>("/presets", session.access_token),
 			]);
 			setFoods(foodList);
 			setEntries(diary.entries);
 			setTotals(diary.totals);
+			setFavorites(favoriteList);
+			setPresets(presetList);
 			if (!foodId && foodList.length > 0) setFoodId(foodList[0].id);
 		} catch (error) {
 			Alert.alert("Diary error", error instanceof Error ? error.message : "Unable to load diary.");
@@ -489,6 +518,80 @@ function DiaryScreen({ session }: { session: Session }) {
 	};
 
 	useEffect(() => { void load(); }, [session.access_token, localDate]);
+
+	const searchProvider = async () => {
+		try {
+			const result = await apiRequest<{ unavailable: boolean; foods: ProviderFood[] }>(`/foods/search?q=${encodeURIComponent(searchQuery)}`, session.access_token);
+			if (result.unavailable) Alert.alert("Provider unavailable", "No lookup was performed. Use manual entry or try again.");
+			setProviderResults(result.foods);
+		} catch (error) {
+			Alert.alert("Search error", error instanceof Error ? error.message : "Unable to search foods.");
+		}
+	};
+
+	const lookupBarcode = async () => {
+		try {
+			const result = await apiRequest<{ unavailable: boolean; food: ProviderFood | null }>(`/foods/barcode/${encodeURIComponent(barcode)}`, session.access_token);
+			if (result.unavailable) Alert.alert("Provider unavailable", "Try manual entry.");
+			else if (!result.food) Alert.alert("No match", "No provider product was found.");
+			else setProviderResults([result.food]);
+		} catch (error) {
+			Alert.alert("Barcode error", error instanceof Error ? error.message : "Unable to lookup barcode.");
+		}
+	};
+
+	const importProviderFood = async (providerFood: ProviderFood) => {
+		try {
+			const imported = await apiRequest<Food>("/foods/import", session.access_token, {
+				method: "POST",
+				body: JSON.stringify(providerFood),
+			});
+			await load();
+			setFoodId(imported.id);
+			Alert.alert("Imported", `${imported.name} is available for logging.`);
+		} catch (error) {
+			Alert.alert("Import error", error instanceof Error ? error.message : "Unable to import food.");
+		}
+	};
+
+	const toggleFavorite = async (id: string) => {
+		const isFavorite = favorites.some((food) => food.id === id);
+		try {
+			await apiRequest(`/favorites/${id}`, session.access_token, { method: isFavorite ? "DELETE" : "PUT" });
+			await load();
+		} catch (error) {
+			Alert.alert("Favorite error", error instanceof Error ? error.message : "Unable to update favorite.");
+		}
+	};
+
+	const logPreset = async (presetId: string) => {
+		try {
+			await apiRequest(`/presets/${presetId}/log`, session.access_token, {
+				method: "POST",
+				body: JSON.stringify({ localDate, mealCategory: meal }),
+			});
+			await load();
+		} catch (error) {
+			Alert.alert("Preset error", error instanceof Error ? error.message : "Unable to log preset.");
+		}
+	};
+
+	const createPreset = async () => {
+		if (!presetName.trim() || !foodId) {
+			Alert.alert("Preset needs a name and food", "Enter a preset name and select a food.");
+			return;
+		}
+		try {
+			await apiRequest("/presets", session.access_token, {
+				method: "POST",
+				body: JSON.stringify({ name: presetName, items: [{ foodId, quantity: Number(quantity), unit }] }),
+			});
+			setPresetName("");
+			await load();
+		} catch (error) {
+			Alert.alert("Preset error", error instanceof Error ? error.message : "Unable to create preset.");
+		}
+	};
 
 	const addEntry = async () => {
 		if (!foodId) {
@@ -539,6 +642,24 @@ function DiaryScreen({ session }: { session: Session }) {
 					<Pressable accessibilityRole="button" disabled={busy} onPress={addEntry} style={styles.button}><Text style={styles.buttonText}>Log entry</Text></Pressable>
 				</View>
 			)}
+			<Text style={styles.sectionTitle}>Provider search</Text>
+			<TextInput accessibilityLabel="Search foods" placeholder="Search by name" style={styles.input} value={searchQuery} onChangeText={setSearchQuery} />
+			<Pressable accessibilityRole="button" onPress={searchProvider} style={styles.button}><Text style={styles.buttonText}>Search</Text></Pressable>
+			<TextInput accessibilityLabel="Barcode" keyboardType="number-pad" placeholder="Barcode" style={styles.input} value={barcode} onChangeText={setBarcode} />
+			<Pressable accessibilityRole="button" onPress={lookupBarcode} style={styles.button}><Text style={styles.buttonText}>Lookup barcode</Text></Pressable>
+			{providerResults.length > 0 && (
+				<View>
+					<Text style={styles.sectionTitle}>Results</Text>
+					{providerResults.map((food) => (
+						<View key={food.externalId} style={styles.providerCard}>
+							<Text style={styles.providerName}>{food.name}</Text>
+							<Pressable accessibilityRole="button" onPress={() => importProviderFood(food)} style={styles.buttonSmall}>
+								<Text style={styles.buttonTextSmall}>Import</Text>
+							</Pressable>
+						</View>
+					))}
+				</View>
+			)}
 			<Text style={styles.sectionTitle}>Entries</Text>
 			{busy ? <ActivityIndicator /> : entries.length === 0 ? <Text>No entries for this date.</Text> : entries.map((entry) => (
 				<View key={entry.id} style={styles.entryCard}>
@@ -548,6 +669,25 @@ function DiaryScreen({ session }: { session: Session }) {
 					<Pressable accessibilityRole="button" onPress={() => void deleteEntry(entry.id)}><Text style={styles.danger}>Delete</Text></Pressable>
 				</View>
 			))}
+			<Text style={styles.sectionTitle}>Favorites</Text>
+			{favorites.length === 0 ? <Text>No favorites yet.</Text> : favorites.map((food) => (
+				<View key={food.id} style={styles.entryCard}>
+					<Text style={styles.entryName}>{food.name}</Text>
+					<Pressable accessibilityRole="button" onPress={() => toggleFavorite(food.id)}><Text style={styles.danger}>Remove favorite</Text></Pressable>
+				</View>
+			))}
+			<Text style={styles.sectionTitle}>Meal presets</Text>
+			<TextInput accessibilityLabel="Preset name" placeholder="Preset name" style={styles.input} value={presetName} onChangeText={setPresetName} />
+			<Pressable accessibilityRole="button" onPress={createPreset} style={styles.button}><Text style={styles.buttonText}>Create preset from selected food</Text></Pressable>
+			{presets.length === 0 ? <Text>No presets yet.</Text> : presets.map((preset) => (
+				<View key={preset.id} style={styles.entryCard}>
+					<Text style={styles.entryName}>{preset.name}</Text>
+					<Pressable accessibilityRole="button" onPress={() => logPreset(preset.id)} style={styles.buttonSmall}><Text style={styles.buttonTextSmall}>Log preset</Text></Pressable>
+				</View>
+			))}
+			<Pressable accessibilityRole="button" onPress={() => { if (foodId) void toggleFavorite(foodId); }} style={styles.buttonSmall}>
+				<Text style={styles.buttonTextSmall}>{favorites.some((food) => food.id === foodId) ? "Unfavorite selected" : "Favorite selected"}</Text>
+			</Pressable>
 		</ScrollView>
 	);
 }
@@ -679,5 +819,32 @@ const styles = StyleSheet.create({
 	entryName: {
 		fontSize: 16,
 		fontWeight: "700",
+	},
+	providerCard: {
+		borderWidth: 1,
+		borderColor: "#ddd",
+		borderRadius: 10,
+		padding: 12,
+		marginBottom: 10,
+		flexDirection: "row",
+		justifyContent: "space-between",
+		alignItems: "center",
+	},
+	providerName: {
+		fontSize: 16,
+		fontWeight: "700",
+		flex: 1,
+	},
+	buttonSmall: {
+		backgroundColor: "#174ea6",
+		borderRadius: 8,
+		paddingVertical: 8,
+		paddingHorizontal: 12,
+		marginLeft: 8,
+	},
+	buttonTextSmall: {
+		color: "#fff",
+		fontWeight: "700",
+		fontSize: 14,
 	},
 });
