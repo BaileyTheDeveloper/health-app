@@ -99,7 +99,12 @@ export class NutritionService {
       fatG: food.fatG?.toString() ?? null,
     };
 
-    const computed = scaleNutrition(snapshot, parsed.data.quantity, parsed.data.selectedUnit);
+    let computed;
+    try {
+      computed = scaleNutrition(snapshot, parsed.data.quantity, parsed.data.selectedUnit);
+    } catch (error) {
+      throw new BadRequestException(error instanceof Error ? error.message : 'Unable to calculate nutrition');
+    }
 
     return this.prisma.diaryEntry.create({
       data: {
@@ -180,7 +185,12 @@ export class NutritionService {
       carbsG: string | null;
       fatG: string | null;
     };
-    const computed = scaleNutrition(snapshot, parsed.data.quantity, selectedUnit);
+    let computed;
+    try {
+      computed = scaleNutrition(snapshot, parsed.data.quantity, selectedUnit);
+    } catch (error) {
+      throw new BadRequestException(error instanceof Error ? error.message : 'Unable to calculate nutrition');
+    }
 
     return this.prisma.diaryEntry.update({
       where: { id: entry.id },
