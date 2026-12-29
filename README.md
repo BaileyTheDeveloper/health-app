@@ -86,3 +86,16 @@ The Nutrition diary now includes:
 
 Provider outages and no-result states are explicit. Missing nutrients remain missing and are never fabricated.
 
+## Phase 4 preview
+
+The Workouts screen supports:
+
+- Browsing a text-only exercise library
+- Creating custom exercises
+- Creating and starting three-set routines
+- Starting blank workouts
+- Recording performed reps and kilograms
+- Completing sessions and viewing workout history
+
+Routine edits do not overwrite completed workout session snapshots.
+

@@ -23,6 +23,7 @@ type RootStackParamList = {
 	Profile: undefined;
 	Diary: undefined;
 	AddFood: undefined;
+	Workouts: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -87,6 +88,20 @@ type Preset = {
 	name: string;
 	items: Array<{ foodId: string; quantity: string; selectedUnit: string; food: Food }>;
 };
+
+type WorkoutExercise = {
+	id: string;
+	name: string;
+	muscles: string[];
+	instructions: string;
+};
+
+type RoutineSet = { id: string; setOrder: number; targetReps: number | null; targetWeightKg: string | null };
+type RoutineExercise = { id: string; exercise: WorkoutExercise; sets: RoutineSet[] };
+type Routine = { id: string; name: string; exercises: RoutineExercise[] };
+type PerformedSet = { id: string; setOrder: number; reps: number | null; weightKg: string | null; completedAt: string | null };
+type SessionExercise = { id: string; exerciseSnapshot: { name: string }; sets: PerformedSet[] };
+type WorkoutSession = { id: string; name: string; startedAt: string; endedAt: string | null; exercises: SessionExercise[] };
 
 function AuthScreen({
 	mode,
@@ -394,6 +409,13 @@ function ProfileScreen({
 				</Pressable>
 				<Pressable
 					accessibilityRole="button"
+					onPress={() => navigation.navigate("Workouts")}
+					style={styles.button}
+				>
+					<Text style={styles.buttonText}>Workouts</Text>
+				</Pressable>
+				<Pressable
+					accessibilityRole="button"
 					disabled={busy}
 					onPress={save}
 					style={styles.button}
@@ -697,6 +719,176 @@ function DiaryScreen({ session }: { session: Session }) {
 	);
 }
 
+function WorkoutsScreen({ session }: { session: Session }) {
+	const [exercises, setExercises] = useState<WorkoutExercise[]>([]);
+	const [routines, setRoutines] = useState<Routine[]>([]);
+	const [history, setHistory] = useState<WorkoutSession[]>([]);
+	const [selectedExerciseId, setSelectedExerciseId] = useState("");
+	const [customName, setCustomName] = useState("");
+	const [customMuscles, setCustomMuscles] = useState("");
+	const [customInstructions, setCustomInstructions] = useState("");
+	const [routineName, setRoutineName] = useState("");
+	const [targetReps, setTargetReps] = useState("10");
+	const [targetWeight, setTargetWeight] = useState("");
+	const [activeSession, setActiveSession] = useState<WorkoutSession | null>(null);
+	const [performedReps, setPerformedReps] = useState("");
+	const [performedWeight, setPerformedWeight] = useState("");
+	const [busy, setBusy] = useState(false);
+
+	const load = async () => {
+		setBusy(true);
+		try {
+			const [exerciseList, routineList, sessionHistory] = await Promise.all([
+				apiRequest<WorkoutExercise[]>("/exercises", session.access_token),
+				apiRequest<Routine[]>("/routines", session.access_token),
+				apiRequest<WorkoutSession[]>("/workout-sessions", session.access_token),
+			]);
+			setExercises(exerciseList);
+			setRoutines(routineList);
+			setHistory(sessionHistory);
+			if (!selectedExerciseId && exerciseList.length > 0) setSelectedExerciseId(exerciseList[0].id);
+		} catch (error) {
+			Alert.alert("Workout error", error instanceof Error ? error.message : "Unable to load workouts.");
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	useEffect(() => { void load(); }, [session.access_token]);
+
+	const createExercise = async () => {
+		try {
+			const muscles = customMuscles.split(',').map((value) => value.trim()).filter(Boolean);
+			await apiRequest("/exercises", session.access_token, {
+				method: "POST",
+				body: JSON.stringify({ name: customName, muscles, instructions: customInstructions }),
+			});
+			setCustomName(""); setCustomMuscles(""); setCustomInstructions("");
+			await load();
+		} catch (error) {
+			Alert.alert("Exercise error", error instanceof Error ? error.message : "Unable to create exercise.");
+		}
+	};
+
+	const createRoutine = async () => {
+		if (!routineName.trim() || !selectedExerciseId) {
+			Alert.alert("Routine needs a name and exercise", "Enter a routine name and select an exercise.");
+			return;
+		}
+		try {
+			await apiRequest("/routines", session.access_token, {
+				method: "POST",
+				body: JSON.stringify({
+					name: routineName,
+					exercises: [{ exerciseId: selectedExerciseId, sets: [
+						{ targetReps: Number(targetReps) || null, targetWeightKg: targetWeight ? Number(targetWeight) : null },
+						{ targetReps: Number(targetReps) || null, targetWeightKg: targetWeight ? Number(targetWeight) : null },
+						{ targetReps: Number(targetReps) || null, targetWeightKg: targetWeight ? Number(targetWeight) : null },
+					] }],
+				}),
+			});
+			setRoutineName("");
+			await load();
+		} catch (error) {
+			Alert.alert("Routine error", error instanceof Error ? error.message : "Unable to create routine.");
+		}
+	};
+
+	const startSession = async (routineId?: string) => {
+		try {
+			const started = await apiRequest<WorkoutSession>("/workout-sessions", session.access_token, {
+				method: "POST",
+				body: JSON.stringify(routineId ? { routineId } : { name: "Workout", exercises: selectedExerciseId ? [{ exerciseId: selectedExerciseId }] : [] }),
+			});
+			setActiveSession(started);
+		} catch (error) {
+			Alert.alert("Session error", error instanceof Error ? error.message : "Unable to start workout.");
+		}
+	};
+
+	const addSet = async (sessionExerciseId: string) => {
+		try {
+			await apiRequest(`/workout-sessions/exercises/${sessionExerciseId}/sets`, session.access_token, {
+				method: "POST",
+				body: JSON.stringify({ reps: performedReps ? Number(performedReps) : null, weightKg: performedWeight ? Number(performedWeight) : null, completed: true }),
+			});
+			if (activeSession) {
+				const refreshed = await apiRequest<WorkoutSession[]>("/workout-sessions", session.access_token).then((sessions) => sessions.find((item) => item.id === activeSession.id));
+				if (refreshed) setActiveSession(refreshed);
+			}
+			setPerformedReps(""); setPerformedWeight("");
+		} catch (error) {
+			Alert.alert("Set error", error instanceof Error ? error.message : "Unable to add set.");
+		}
+	};
+
+	const completeSession = async () => {
+		if (!activeSession) return;
+		try {
+			await apiRequest(`/workout-sessions/${activeSession.id}/complete`, session.access_token, { method: "POST" });
+			setActiveSession(null);
+			await load();
+		} catch (error) {
+			Alert.alert("Complete error", error instanceof Error ? error.message : "Unable to complete workout.");
+		}
+	};
+
+	return (
+		<ScrollView contentContainerStyle={styles.screenScrollable}>
+			<Text accessibilityRole="header" style={styles.title}>Workouts</Text>
+			<Text style={styles.sectionTitle}>Exercise library</Text>
+			{busy ? <ActivityIndicator /> : exercises.map((exercise) => (
+				<Pressable key={exercise.id} accessibilityRole="button" onPress={() => setSelectedExerciseId(exercise.id)} style={[styles.entryCard, selectedExerciseId === exercise.id && styles.choiceActive]}>
+					<Text style={styles.entryName}>{exercise.name}</Text>
+					<Text>{exercise.muscles.join(', ')}</Text>
+					<Text>{exercise.instructions}</Text>
+				</Pressable>
+			))}
+			<Text style={styles.sectionTitle}>Custom exercise</Text>
+			<TextInput accessibilityLabel="Exercise name" placeholder="Exercise name" style={styles.input} value={customName} onChangeText={setCustomName} />
+			<TextInput accessibilityLabel="Target muscles" placeholder="Muscles (comma-separated)" style={styles.input} value={customMuscles} onChangeText={setCustomMuscles} />
+			<TextInput accessibilityLabel="Instructions" placeholder="Instructions" style={styles.input} value={customInstructions} onChangeText={setCustomInstructions} />
+			<Pressable accessibilityRole="button" onPress={createExercise} style={styles.button}><Text style={styles.buttonText}>Create exercise</Text></Pressable>
+			<Text style={styles.sectionTitle}>Create routine</Text>
+			<TextInput accessibilityLabel="Routine name" placeholder="Routine name" style={styles.input} value={routineName} onChangeText={setRoutineName} />
+			<TextInput accessibilityLabel="Target reps" keyboardType="number-pad" placeholder="Target reps per set" style={styles.input} value={targetReps} onChangeText={setTargetReps} />
+			<TextInput accessibilityLabel="Target weight kg" keyboardType="decimal-pad" placeholder="Target weight kg (optional)" style={styles.input} value={targetWeight} onChangeText={setTargetWeight} />
+			<Pressable accessibilityRole="button" onPress={createRoutine} style={styles.button}><Text style={styles.buttonText}>Create 3-set routine</Text></Pressable>
+			<Text style={styles.sectionTitle}>Routines</Text>
+			{routines.map((routine) => (
+				<View key={routine.id} style={styles.entryCard}>
+					<Text style={styles.entryName}>{routine.name}</Text>
+					<Pressable accessibilityRole="button" onPress={() => startSession(routine.id)} style={styles.buttonSmall}><Text style={styles.buttonTextSmall}>Start routine</Text></Pressable>
+				</View>
+			))}
+			<Pressable accessibilityRole="button" onPress={() => startSession()} style={styles.button}><Text style={styles.buttonText}>Start blank workout</Text></Pressable>
+			{activeSession && (
+				<View>
+					<Text style={styles.sectionTitle}>{activeSession.name}</Text>
+					{activeSession.exercises.map((exercise) => (
+						<View key={exercise.id} style={styles.entryCard}>
+							<Text style={styles.entryName}>{exercise.exerciseSnapshot.name}</Text>
+							<TextInput accessibilityLabel="Performed reps" keyboardType="number-pad" placeholder="Reps" style={styles.input} value={performedReps} onChangeText={setPerformedReps} />
+							<TextInput accessibilityLabel="Performed weight kg" keyboardType="decimal-pad" placeholder="Weight kg" style={styles.input} value={performedWeight} onChangeText={setPerformedWeight} />
+							<Pressable accessibilityRole="button" onPress={() => addSet(exercise.id)} style={styles.buttonSmall}><Text style={styles.buttonTextSmall}>Add set</Text></Pressable>
+							{exercise.sets.map((set) => <Text key={set.id}>Set {set.setOrder + 1}: {set.reps ?? '—'} reps · {set.weightKg ?? '—'} kg</Text>)}
+						</View>
+					))}
+					<Pressable accessibilityRole="button" onPress={completeSession} style={styles.button}><Text style={styles.buttonText}>Complete workout</Text></Pressable>
+				</View>
+			)}
+			<Text style={styles.sectionTitle}>History</Text>
+			{history.length === 0 ? <Text>No completed or active sessions.</Text> : history.map((item) => (
+				<View key={item.id} style={styles.entryCard}>
+					<Text style={styles.entryName}>{item.name}</Text>
+					<Text>{item.endedAt ? 'Completed' : 'In progress'} · {item.startedAt}</Text>
+					<Text>{item.exercises.length} exercise(s)</Text>
+				</View>
+			))}
+		</ScrollView>
+	);
+}
+
 export default function App() {
 	const [session, setSession] = useState<Session | null>(null);
 	const [mode, setMode] = useState<"sign-in" | "sign-up" | "recover">("sign-in");
@@ -722,6 +914,9 @@ export default function App() {
 						</Stack.Screen>
 						<Stack.Screen name="AddFood">
 							{() => <AddFoodScreen session={session} />}
+						</Stack.Screen>
+						<Stack.Screen name="Workouts">
+							{() => <WorkoutsScreen session={session} />}
 						</Stack.Screen>
 					</>
 				) : (

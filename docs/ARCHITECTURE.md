@@ -98,3 +98,17 @@ Mobile UI -> authenticated REST API -> domain services -> PostgreSQL. Third-part
 - Favorites are owner-scoped and unique per user and food.
 - Meal presets contain fixed food quantities and units; logging a preset creates independent diary entries.
 - Provider data may contain missing nutrients and is never completed with invented values.
+
+## Phase 4 workout core (2026-12-29)
+
+- Exercises include a text-only built-in library and owner-scoped custom exercises.
+- Routines contain ordered exercises and planned sets; editing or deleting a routine does not alter completed session snapshots.
+- Workout sessions snapshot exercise names, muscles, and instructions at start time.
+- Performed sets preserve reps, kilograms, completion state, and set order.
+- Workout history is owner-scoped and remains available after routine or exercise template changes.
+
+## Text-only media policy (2026-12-29)
+
+- Textual exercise descriptions and instructions are stored in PostgreSQL and may be edited by users.
+- No images, videos, or rich media are to be used in exercise or routine templates.
+- Media rights and sourcing are to be determined for any future inclusion of non-text content.

@@ -55,6 +55,9 @@ model UserProfile {
   diaryEntries DiaryEntry[]
   favorites   FavoriteFood[]
   mealPresets MealPreset[]
+  exercises   Exercise[]
+  routines    Routine[]
+  workoutSessions WorkoutSession[]
 
   @@index([deletedAt])
 }
@@ -166,4 +169,103 @@ model MealPresetItem {
   updatedAt        DateTime @updatedAt
 
   @@index([presetId, sortOrder])
+}
+
+model Exercise {
+  id             String   @id @default(cuid())
+  ownerProfileId String?
+  ownerProfile   UserProfile? @relation(fields: [ownerProfileId], references: [id], onDelete: Cascade)
+  name           String
+  muscles        Json
+  instructions   String
+  mediaReference String?
+  source         String @default("CUSTOM")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+  routineExercises RoutineExercise[]
+  sessionExercises SessionExercise[]
+
+  @@index([ownerProfileId, deletedAt])
+  @@index([name])
+}
+
+model Routine {
+  id          String   @id @default(cuid())
+  profileId   String
+  profile     UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name        String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+  exercises   RoutineExercise[]
+  sessions    WorkoutSession[]
+
+  @@index([profileId, deletedAt])
+}
+
+model RoutineExercise {
+  id         String @id @default(cuid())
+  routineId  String
+  routine    Routine @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   Exercise @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  sortOrder  Int
+  sets       RoutineSet[]
+
+  @@index([routineId, sortOrder])
+}
+
+model RoutineSet {
+  id               String @id @default(cuid())
+  routineExerciseId String
+  routineExercise  RoutineExercise @relation(fields: [routineExerciseId], references: [id], onDelete: Cascade)
+  setOrder         Int
+  targetReps       Int?
+  targetWeightKg   Decimal? @db.Decimal(12, 6)
+
+  @@index([routineExerciseId, setOrder])
+}
+
+model WorkoutSession {
+  id          String @id @default(cuid())
+  profileId   String
+  profile     UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  routineId   String?
+  routine     Routine? @relation(fields: [routineId], references: [id], onDelete: SetNull)
+  name        String
+  startedAt   DateTime @default(now())
+  endedAt     DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+  exercises   SessionExercise[]
+
+  @@index([profileId, startedAt])
+  @@index([profileId, deletedAt])
+}
+
+model SessionExercise {
+  id              String @id @default(cuid())
+  sessionId       String
+  session         WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exerciseId      String?
+  exercise        Exercise? @relation(fields: [exerciseId], references: [id], onDelete: SetNull)
+  exerciseSnapshot Json
+  sortOrder       Int
+  sets            SessionSet[]
+
+  @@index([sessionId, sortOrder])
+}
+
+model SessionSet {
+  id                 String @id @default(cuid())
+  sessionExerciseId  String
+  sessionExercise    SessionExercise @relation(fields: [sessionExerciseId], references: [id], onDelete: Cascade)
+  setOrder           Int
+  reps               Int?
+  weightKg           Decimal? @db.Decimal(12, 6)
+  completedAt        DateTime?
+
+  @@index([sessionExerciseId, setOrder])
 }
