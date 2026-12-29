@@ -110,3 +110,13 @@ The remaining enhancements now include:
 
 Historical workout and tracking records remain owner-scoped.
 
+## Phase 6 hardening
+
+Before public release, review:
+
+- `docs/RELEASE_CHECKLIST.md`
+- `docs/DEVICE_MATRIX.md`
+- `docs/OFFLINE_POLICY.md`
+
+Public publication remains unauthorized until those items are approved and the critical issues are resolved.
+

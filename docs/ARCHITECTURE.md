@@ -135,3 +135,10 @@ Mobile UI -> authenticated REST API -> domain services -> PostgreSQL. Third-part
 - Workout target weights and performed-set weights are converted to kilograms before API storage.
 - Personal-record calculations and routine templates use canonical kilograms.
 - Switching preferences does not rewrite historical kilogram values.
+
+## Phase 6 hardening (2026-12-29)
+
+- API requests use Helmet security headers, strict validation, and configured throttling.
+- CORS is allowlisted by environment rather than accepting every origin.
+- Release, offline, and device matrix checklists define remaining manual validation.
+- Public publication remains unauthorized until critical issues and the release checklist are approved.
