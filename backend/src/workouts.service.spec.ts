@@ -1,4 +1,4 @@
-import { WorkoutsService } from './workouts.service';
+import { calculatePersonalRecords, WorkoutsService } from './workouts.service';
 
 describe('WorkoutsService', () => {
   it('creates a custom exercise owned by the authenticated profile', async () => {
@@ -28,5 +28,22 @@ describe('WorkoutsService', () => {
       muscles: [],
       instructions: '',
     })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('calculates all personal-record types', () => {
+    const records = calculatePersonalRecords([
+      { exerciseId: 'bench', exerciseName: 'Bench Press', reps: 8, weightKg: 100 },
+      { exerciseId: 'bench', exerciseName: 'Bench Press', reps: 5, weightKg: 110 },
+      { exerciseId: 'bench', exerciseName: 'Bench Press', reps: 12, weightKg: 90 },
+    ]);
+
+    expect(records).toEqual([{
+      exerciseId: 'bench',
+      exerciseName: 'Bench Press',
+      maxWeightKg: 110,
+      maxReps: 12,
+      maxRepsWeightKg: 90,
+      estimated1RmKg: 128.33,
+    }]);
   });
 });

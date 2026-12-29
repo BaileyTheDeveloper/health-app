@@ -102,6 +102,7 @@ type Routine = { id: string; name: string; exercises: RoutineExercise[] };
 type PerformedSet = { id: string; setOrder: number; reps: number | null; weightKg: string | null; completedAt: string | null };
 type SessionExercise = { id: string; exerciseSnapshot: { name: string }; sets: PerformedSet[] };
 type WorkoutSession = { id: string; name: string; startedAt: string; endedAt: string | null; exercises: SessionExercise[] };
+type PersonalRecord = { exerciseId: string; exerciseName: string; maxWeightKg: number | null; maxReps: number | null; maxRepsWeightKg: number | null; estimated1RmKg: number | null };
 
 function AuthScreen({
 	mode,
@@ -734,18 +735,21 @@ function WorkoutsScreen({ session }: { session: Session }) {
 	const [performedReps, setPerformedReps] = useState("");
 	const [performedWeight, setPerformedWeight] = useState("");
 	const [busy, setBusy] = useState(false);
+	const [records, setRecords] = useState<PersonalRecord[]>([]);
 
 	const load = async () => {
 		setBusy(true);
 		try {
-			const [exerciseList, routineList, sessionHistory] = await Promise.all([
+			const [exerciseList, routineList, sessionHistory, personalRecords] = await Promise.all([
 				apiRequest<WorkoutExercise[]>("/exercises", session.access_token),
 				apiRequest<Routine[]>("/routines", session.access_token),
 				apiRequest<WorkoutSession[]>("/workout-sessions", session.access_token),
+				apiRequest<PersonalRecord[]>("/personal-records", session.access_token),
 			]);
 			setExercises(exerciseList);
 			setRoutines(routineList);
 			setHistory(sessionHistory);
+			setRecords(personalRecords);
 			if (!selectedExerciseId && exerciseList.length > 0) setSelectedExerciseId(exerciseList[0].id);
 		} catch (error) {
 			Alert.alert("Workout error", error instanceof Error ? error.message : "Unable to load workouts.");
@@ -877,6 +881,15 @@ function WorkoutsScreen({ session }: { session: Session }) {
 					<Pressable accessibilityRole="button" onPress={completeSession} style={styles.button}><Text style={styles.buttonText}>Complete workout</Text></Pressable>
 				</View>
 			)}
+			<Text style={styles.sectionTitle}>Personal records</Text>
+			{records.length === 0 ? <Text>No personal records yet.</Text> : records.map((record) => (
+				<View key={record.exerciseId} style={styles.entryCard}>
+					<Text style={styles.entryName}>{record.exerciseName}</Text>
+					<Text>Max weight: {record.maxWeightKg === null ? '—' : `${record.maxWeightKg} kg`}</Text>
+					<Text>Max reps: {record.maxReps === null ? '—' : `${record.maxReps}${record.maxRepsWeightKg === null ? '' : ` at ${record.maxRepsWeightKg} kg`}`}</Text>
+					<Text>Estimated 1RM: {record.estimated1RmKg === null ? '—' : `${record.estimated1RmKg} kg`}</Text>
+				</View>
+			))}
 			<Text style={styles.sectionTitle}>History</Text>
 			{history.length === 0 ? <Text>No completed or active sessions.</Text> : history.map((item) => (
 				<View key={item.id} style={styles.entryCard}>

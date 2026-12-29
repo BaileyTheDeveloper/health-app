@@ -107,6 +107,13 @@ Mobile UI -> authenticated REST API -> domain services -> PostgreSQL. Third-part
 - Performed sets preserve reps, kilograms, completion state, and set order.
 - Workout history is owner-scoped and remains available after routine or exercise template changes.
 
+## Phase 5 personal records (2026-12-29)
+
+- Personal records are derived only from completed workout sessions and completed sets.
+- The app tracks maximum completed weight, maximum reps and the weight at that max-reps set, and estimated 1RM.
+- Estimated 1RM uses the Epley formula: weight × (1 + reps / 30).
+- Records remain exercise- and user-specific and are recalculated from historical snapshots.
+
 ## Text-only media policy (2026-12-29)
 
 - Textual exercise descriptions and instructions are stored in PostgreSQL and may be edited by users.

@@ -256,4 +256,82 @@ export class WorkoutsService {
       take: 100,
     });
   }
+
+  async listPersonalRecords(authSubject: string) {
+    const profile = await this.getProfile(authSubject);
+    const sessions = await this.prisma.workoutSession.findMany({
+      where: { profileId: profile.id, deletedAt: null, endedAt: { not: null } },
+      include: { exercises: { include: { sets: true } } },
+    });
+
+    const completedSets: CompletedWorkoutSet[] = [];
+    for (const session of sessions) {
+      for (const exercise of session.exercises) {
+        const snapshot = exercise.exerciseSnapshot as { id?: string; name?: string };
+        const exerciseId = snapshot.id ?? exercise.exerciseId ?? exercise.id;
+        const exerciseName = snapshot.name ?? 'Exercise';
+        for (const set of exercise.sets) {
+          if (!set.completedAt) continue;
+          completedSets.push({
+            exerciseId,
+            exerciseName,
+            reps: set.reps,
+            weightKg: set.weightKg === null ? null : Number(set.weightKg),
+          });
+        }
+      }
+    }
+
+    return calculatePersonalRecords(completedSets);
+  }
+}
+
+export type CompletedWorkoutSet = {
+  exerciseId: string;
+  exerciseName: string;
+  reps: number | null;
+  weightKg: number | null;
+};
+
+export function calculatePersonalRecords(sets: CompletedWorkoutSet[]) {
+  const records = new Map<string, {
+    exerciseId: string;
+    exerciseName: string;
+    maxWeightKg: number | null;
+    maxReps: number | null;
+    maxRepsWeightKg: number | null;
+    estimated1RmKg: number | null;
+  }>();
+
+  for (const set of sets) {
+    if (set.weightKg === null && set.reps === null) continue;
+    const current = records.get(set.exerciseId) ?? {
+      exerciseId: set.exerciseId,
+      exerciseName: set.exerciseName,
+      maxWeightKg: null,
+      maxReps: null,
+      maxRepsWeightKg: null,
+      estimated1RmKg: null,
+    };
+
+    if (set.weightKg !== null && (current.maxWeightKg === null || set.weightKg > current.maxWeightKg)) {
+      current.maxWeightKg = set.weightKg;
+    }
+    if (set.reps !== null && (current.maxReps === null || set.reps > current.maxReps)) {
+      current.maxReps = set.reps;
+      current.maxRepsWeightKg = set.weightKg;
+    }
+    if (set.reps !== null && set.weightKg !== null) {
+      const estimated = set.weightKg * (1 + set.reps / 30);
+      if (current.estimated1RmKg === null || estimated > current.estimated1RmKg) {
+        current.estimated1RmKg = estimated;
+      }
+    }
+    records.set(set.exerciseId, current);
+  }
+
+  return [...records.values()].map((record) => ({
+    ...record,
+    estimated1RmKg: record.estimated1RmKg === null ? null : Number(record.estimated1RmKg.toFixed(2)),
+  }));
 }

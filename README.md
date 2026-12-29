@@ -99,3 +99,13 @@ The Workouts screen supports:
 
 Routine edits do not overwrite completed workout session snapshots.
 
+## Phase 5 preview
+
+The Workouts screen now shows personal records derived from completed workouts:
+
+- Maximum completed weight
+- Maximum reps and associated weight
+- Estimated 1RM using the Epley formula
+
+Records are recalculated from completed, owner-scoped workout sessions.
+

@@ -53,6 +53,11 @@ export class WorkoutsController {
     return this.workouts.completeSession(request.authSubject, id);
   }
 
+  @Get('personal-records')
+  listPersonalRecords(@Req() request: AuthenticatedRequest) {
+    return this.workouts.listPersonalRecords(request.authSubject);
+  }
+
   @Get('workout-sessions')
   listHistory(@Req() request: AuthenticatedRequest) {
     return this.workouts.listHistory(request.authSubject);
