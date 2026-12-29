@@ -284,6 +284,24 @@ export class WorkoutsService {
 
     return calculatePersonalRecords(completedSets);
   }
+
+  async updateSessionNote(authSubject: string, sessionId: string, note: unknown) {
+    const parsed = z.object({ note: z.string().trim().max(5000).nullable() }).safeParse(note);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const profile = await this.getProfile(authSubject);
+    const session = await this.prisma.workoutSession.findFirst({ where: { id: sessionId, profileId: profile.id, deletedAt: null } });
+    if (!session) throw new NotFoundException('Workout session not found');
+    return this.prisma.workoutSession.update({ where: { id: session.id }, data: { note: parsed.data.note } });
+  }
+
+  async updateExerciseNote(authSubject: string, sessionExerciseId: string, note: unknown) {
+    const parsed = z.object({ note: z.string().trim().max(5000).nullable() }).safeParse(note);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const profile = await this.getProfile(authSubject);
+    const exercise = await this.prisma.sessionExercise.findFirst({ where: { id: sessionExerciseId, session: { profileId: profile.id, deletedAt: null } } });
+    if (!exercise) throw new NotFoundException('Session exercise not found');
+    return this.prisma.sessionExercise.update({ where: { id: exercise.id }, data: { note: parsed.data.note } });
+  }
 }
 
 export type CompletedWorkoutSet = {

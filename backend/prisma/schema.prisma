@@ -58,6 +58,9 @@ model UserProfile {
   exercises   Exercise[]
   routines    Routine[]
   workoutSessions WorkoutSession[]
+  bodyWeightEntries BodyWeightEntry[]
+  waterEntries WaterEntry[]
+  restTimerSeconds Int @default(90)
 
   @@index([deletedAt])
 }
@@ -234,6 +237,7 @@ model WorkoutSession {
   routineId   String?
   routine     Routine? @relation(fields: [routineId], references: [id], onDelete: SetNull)
   name        String
+  note        String?
   startedAt   DateTime @default(now())
   endedAt     DateTime?
   createdAt   DateTime @default(now())
@@ -252,6 +256,7 @@ model SessionExercise {
   exerciseId      String?
   exercise        Exercise? @relation(fields: [exerciseId], references: [id], onDelete: SetNull)
   exerciseSnapshot Json
+  note            String?
   sortOrder       Int
   sets            SessionSet[]
 
@@ -268,4 +273,32 @@ model SessionSet {
   completedAt        DateTime?
 
   @@index([sessionExerciseId, setOrder])
+}
+
+model BodyWeightEntry {
+  id        String   @id @default(cuid())
+  profileId String
+  profile   UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  localDate DateTime @db.Date
+  weightKg  Decimal   @db.Decimal(12, 6)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+
+  @@unique([profileId, localDate])
+  @@index([profileId, localDate])
+}
+
+model WaterEntry {
+  id        String   @id @default(cuid())
+  profileId String
+  profile   UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  localDate DateTime @db.Date
+  amountMl  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+
+  @@unique([profileId, localDate])
+  @@index([profileId, localDate])
 }

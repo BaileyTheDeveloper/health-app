@@ -101,11 +101,12 @@ Routine edits do not overwrite completed workout session snapshots.
 
 ## Phase 5 preview
 
-The Workouts screen now shows personal records derived from completed workouts:
+The remaining enhancements now include:
 
-- Maximum completed weight
-- Maximum reps and associated weight
-- Estimated 1RM using the Epley formula
+- Configurable rest countdown timers during workouts
+- Workout and exercise notes
+- Body-weight and water tracking
+- Simple progress bars for body weight, water, and workout volume
 
-Records are recalculated from completed, owner-scoped workout sessions.
+Historical workout and tracking records remain owner-scoped.
 

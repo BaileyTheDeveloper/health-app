@@ -24,6 +24,7 @@ type RootStackParamList = {
 	Diary: undefined;
 	AddFood: undefined;
 	Workouts: undefined;
+	Progress: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -40,6 +41,7 @@ type Profile = {
 	massUnit: "KG" | "LB";
 	foodUnit: "GRAM" | "OZ" | "SERVING";
 	theme: "LIGHT" | "DARK" | "SYSTEM";
+	restTimerSeconds: number;
 };
 
 type Food = {
@@ -401,6 +403,14 @@ function ProfileScreen({
 						</Pressable>
 					))}
 				</View>
+				<TextInput
+					accessibilityLabel="Rest timer seconds"
+					keyboardType="number-pad"
+					placeholder="Rest timer seconds"
+					style={styles.input}
+					value={String(profile.restTimerSeconds)}
+					onChangeText={(value) => setProfile({ ...profile, restTimerSeconds: Math.max(15, Number(value) || 15) })}
+				/>
 				<Pressable
 					accessibilityRole="button"
 					onPress={() => navigation.navigate("Diary")}
@@ -414,6 +424,13 @@ function ProfileScreen({
 					style={styles.button}
 				>
 					<Text style={styles.buttonText}>Workouts</Text>
+				</Pressable>
+				<Pressable
+					accessibilityRole="button"
+					onPress={() => navigation.navigate("Progress")}
+					style={styles.button}
+				>
+					<Text style={styles.buttonText}>Progress</Text>
 				</Pressable>
 				<Pressable
 					accessibilityRole="button"
@@ -737,6 +754,11 @@ function WorkoutsScreen({ session }: { session: Session }) {
 	const [busy, setBusy] = useState(false);
 	const [records, setRecords] = useState<PersonalRecord[]>([]);
 	const [massUnit, setMassUnit] = useState<"KG" | "LB">("KG");
+	const [restSeconds, setRestSeconds] = useState(90);
+	const [restRemaining, setRestRemaining] = useState(90);
+	const [restRunning, setRestRunning] = useState(false);
+	const [sessionNote, setSessionNote] = useState("");
+	const [exerciseNotes, setExerciseNotes] = useState<Record<string, string>>({});
 
 	const load = async () => {
 		setBusy(true);
@@ -753,6 +775,8 @@ function WorkoutsScreen({ session }: { session: Session }) {
 			setHistory(sessionHistory);
 			setRecords(personalRecords);
 			setMassUnit(profile.massUnit);
+			setRestSeconds(profile.restTimerSeconds);
+			setRestRemaining(profile.restTimerSeconds);
 			if (!selectedExerciseId && exerciseList.length > 0) setSelectedExerciseId(exerciseList[0].id);
 		} catch (error) {
 			Alert.alert("Workout error", error instanceof Error ? error.message : "Unable to load workouts.");
@@ -762,6 +786,20 @@ function WorkoutsScreen({ session }: { session: Session }) {
 	};
 
 	useEffect(() => { void load(); }, [session.access_token]);
+
+	useEffect(() => {
+		if (!restRunning) return;
+		const interval = setInterval(() => {
+			setRestRemaining((current) => {
+				if (current <= 1) {
+					setRestRunning(false);
+					return 0;
+				}
+				return current - 1;
+			});
+		}, 1000);
+		return () => clearInterval(interval);
+	}, [restRunning]);
 
 	const createExercise = async () => {
 		try {
@@ -830,6 +868,8 @@ function WorkoutsScreen({ session }: { session: Session }) {
 				if (refreshed) setActiveSession(refreshed);
 			}
 			setPerformedReps(""); setPerformedWeight("");
+			setRestRemaining(restSeconds);
+			setRestRunning(true);
 		} catch (error) {
 			Alert.alert("Set error", error instanceof Error ? error.message : "Unable to add set.");
 		}
@@ -844,6 +884,21 @@ function WorkoutsScreen({ session }: { session: Session }) {
 		} catch (error) {
 			Alert.alert("Complete error", error instanceof Error ? error.message : "Unable to complete workout.");
 		}
+	};
+
+	const saveSessionNote = async () => {
+		if (!activeSession) return;
+		await apiRequest(`/workout-sessions/${activeSession.id}/note`, session.access_token, {
+			method: "PUT",
+			body: JSON.stringify({ note: sessionNote.trim() || null }),
+		});
+	};
+
+	const saveExerciseNote = async (sessionExerciseId: string) => {
+		await apiRequest(`/workout-sessions/exercises/${sessionExerciseId}/note`, session.access_token, {
+			method: "PUT",
+			body: JSON.stringify({ note: exerciseNotes[sessionExerciseId]?.trim() || null }),
+		});
 	};
 
 	return (
@@ -878,15 +933,32 @@ function WorkoutsScreen({ session }: { session: Session }) {
 			{activeSession && (
 				<View>
 					<Text style={styles.sectionTitle}>{activeSession.name}</Text>
+					<TextInput accessibilityLabel="Workout note" placeholder="Workout note" style={styles.input} value={sessionNote} onChangeText={setSessionNote} />
+					<Pressable accessibilityRole="button" onPress={saveSessionNote} style={styles.buttonSmall}><Text style={styles.buttonTextSmall}>Save workout note</Text></Pressable>
 					{activeSession.exercises.map((exercise) => (
 						<View key={exercise.id} style={styles.entryCard}>
 							<Text style={styles.entryName}>{exercise.exerciseSnapshot.name}</Text>
 							<TextInput accessibilityLabel="Performed reps" keyboardType="number-pad" placeholder="Reps" style={styles.input} value={performedReps} onChangeText={setPerformedReps} />
 							<TextInput accessibilityLabel={`Performed weight ${massUnit}`} keyboardType="decimal-pad" placeholder={`Weight ${massUnit}`} style={styles.input} value={performedWeight} onChangeText={setPerformedWeight} />
+							<TextInput
+								accessibilityLabel="Exercise note"
+								placeholder="Exercise note"
+								style={styles.input}
+								value={exerciseNotes[exercise.id] ?? ""}
+								onChangeText={(value) => setExerciseNotes((current) => ({ ...current, [exercise.id]: value }))}
+							/>
+							<Pressable accessibilityRole="button" onPress={() => saveExerciseNote(exercise.id)} style={styles.buttonSmall}><Text style={styles.buttonTextSmall}>Save exercise note</Text></Pressable>
 							<Pressable accessibilityRole="button" onPress={() => addSet(exercise.id)} style={styles.buttonSmall}><Text style={styles.buttonTextSmall}>Add set</Text></Pressable>
 							{exercise.sets.map((set) => <Text key={set.id}>Set {set.setOrder + 1}: {set.reps ?? '—'} reps · {formatWorkoutWeight(set.weightKg, massUnit)} {massUnit}</Text>)}
 						</View>
 					))}
+					<View style={styles.totalsCard}>
+						<Text accessibilityRole="header">Rest timer</Text>
+						<Text style={styles.title}>{restRemaining}s</Text>
+						<Pressable accessibilityRole="button" onPress={() => { setRestRemaining(restSeconds); setRestRunning(true); }} style={styles.buttonSmall}><Text style={styles.buttonTextSmall}>Start / Restart</Text></Pressable>
+						<Pressable accessibilityRole="button" onPress={() => setRestRunning(false)}><Text style={styles.link}>Pause</Text></Pressable>
+						<Pressable accessibilityRole="button" onPress={() => { setRestRunning(false); setRestRemaining(restSeconds); }}><Text style={styles.link}>Reset</Text></Pressable>
+					</View>
 					<Pressable accessibilityRole="button" onPress={completeSession} style={styles.button}><Text style={styles.buttonText}>Complete workout</Text></Pressable>
 				</View>
 			)}
@@ -907,6 +979,73 @@ function WorkoutsScreen({ session }: { session: Session }) {
 					<Text>{item.exercises.length} exercise(s)</Text>
 				</View>
 			))}
+		</ScrollView>
+	);
+}
+
+function ProgressScreen({ session }: { session: Session }) {
+	const [bodyWeights, setBodyWeights] = useState<Array<{ localDate: string; weightKg: string }>>([]);
+	const [waterEntries, setWaterEntries] = useState<Array<{ localDate: string; amountMl: number }>>([]);
+	const [workoutVolume, setWorkoutVolume] = useState<Array<{ date: string; volumeKg: number }>>([]);
+	const [weight, setWeight] = useState("");
+	const [water, setWater] = useState("250");
+	const [localDate, setLocalDate] = useState(new Date().toISOString().slice(0, 10));
+	const [massUnit, setMassUnit] = useState<"KG" | "LB">("KG");
+
+	const load = async () => {
+		const [progress, profile] = await Promise.all([
+			apiRequest<{ bodyWeights: Array<{ localDate: string; weightKg: string }>; water: Array<{ localDate: string; amountMl: number }>; workoutVolume: Array<{ date: string; volumeKg: number }> }>("/tracking/progress", session.access_token),
+			apiRequest<Profile>("/profiles/me", session.access_token),
+		]);
+		setBodyWeights(progress.bodyWeights);
+		setWaterEntries(progress.water);
+		setWorkoutVolume(progress.workoutVolume);
+		setMassUnit(profile.massUnit);
+	};
+
+	useEffect(() => { void load(); }, [session.access_token]);
+
+	const saveWeight = async () => {
+		if (!weight) return;
+		const weightKg = preferredToKilograms(Number(weight), massUnit);
+		await apiRequest("/tracking/body-weight", session.access_token, { method: "POST", body: JSON.stringify({ localDate, weightKg }) });
+		await load();
+	};
+
+	const saveWater = async () => {
+		await apiRequest("/tracking/water", session.access_token, { method: "POST", body: JSON.stringify({ localDate, amountMl: Number(water) }) });
+		await load();
+	};
+
+	const maxWeight = bodyWeights.reduce((max, entry) => Math.max(max, kilogramsToPreferred(Number(entry.weightKg), massUnit)), 0);
+	const maxWater = waterEntries.reduce((max, entry) => Math.max(max, entry.amountMl), 0);
+	const maxVolume = workoutVolume.reduce((max, entry) => Math.max(max, kilogramsToPreferred(entry.volumeKg, massUnit)), 0);
+
+	return (
+		<ScrollView contentContainerStyle={styles.screenScrollable}>
+			<Text accessibilityRole="header" style={styles.title}>Progress</Text>
+			<TextInput accessibilityLabel="Tracking date" style={styles.input} value={localDate} onChangeText={setLocalDate} />
+			<TextInput accessibilityLabel={`Body weight ${massUnit}`} keyboardType="decimal-pad" placeholder={`Body weight ${massUnit}`} style={styles.input} value={weight} onChangeText={setWeight} />
+			<Pressable accessibilityRole="button" onPress={saveWeight} style={styles.button}><Text style={styles.buttonText}>Save body weight</Text></Pressable>
+			<TextInput accessibilityLabel="Water milliliters" keyboardType="number-pad" placeholder="Water ml" style={styles.input} value={water} onChangeText={setWater} />
+			<Pressable accessibilityRole="button" onPress={saveWater} style={styles.button}><Text style={styles.buttonText}>Save water</Text></Pressable>
+
+			<Text style={styles.sectionTitle}>Body weight</Text>
+			{bodyWeights.length === 0 ? <Text>No weight entries.</Text> : bodyWeights.map((entry) => {
+				const value = kilogramsToPreferred(Number(entry.weightKg), massUnit);
+				return <View key={entry.localDate} style={styles.entryCard}><Text>{entry.localDate}: {value.toFixed(1)} {massUnit}</Text><View style={[styles.progressBar, { width: `${maxWeight ? (value / maxWeight) * 100 : 0}%` }]} /></View>;
+			})}
+
+			<Text style={styles.sectionTitle}>Water</Text>
+			{waterEntries.length === 0 ? <Text>No water entries.</Text> : waterEntries.map((entry) => (
+				<View key={entry.localDate} style={styles.entryCard}><Text>{entry.localDate}: {entry.amountMl} ml</Text><View style={[styles.progressBar, { width: `${maxWater ? (entry.amountMl / maxWater) * 100 : 0}%` }]} /></View>
+			))}
+
+			<Text style={styles.sectionTitle}>Workout volume</Text>
+			{workoutVolume.length === 0 ? <Text>No completed workout volume.</Text> : workoutVolume.map((entry) => {
+				const value = kilogramsToPreferred(entry.volumeKg, massUnit);
+				return <View key={entry.date} style={styles.entryCard}><Text>{entry.date}: {value.toFixed(1)} {massUnit}</Text><View style={[styles.progressBar, { width: `${maxVolume ? (value / maxVolume) * 100 : 0}%` }]} /></View>;
+			})}
 		</ScrollView>
 	);
 }
@@ -939,6 +1078,9 @@ export default function App() {
 						</Stack.Screen>
 						<Stack.Screen name="Workouts">
 							{() => <WorkoutsScreen session={session} />}
+						</Stack.Screen>
+						<Stack.Screen name="Progress">
+							{() => <ProgressScreen session={session} />}
 						</Stack.Screen>
 					</>
 				) : (
@@ -1068,6 +1210,12 @@ const styles = StyleSheet.create({
 		color: "#fff",
 		fontWeight: "700",
 		fontSize: 14,
+	},
+	progressBar: {
+		height: 8,
+		backgroundColor: "#174ea6",
+		borderRadius: 4,
+		marginTop: 6,
 	},
 });
 

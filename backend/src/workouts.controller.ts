@@ -62,4 +62,14 @@ export class WorkoutsController {
   listHistory(@Req() request: AuthenticatedRequest) {
     return this.workouts.listHistory(request.authSubject);
   }
+
+  @Put('workout-sessions/:id/note')
+  updateSessionNote(@Req() request: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.workouts.updateSessionNote(request.authSubject, id, body);
+  }
+
+  @Put('workout-sessions/exercises/:id/note')
+  updateExerciseNote(@Req() request: AuthenticatedRequest, @Param('id') id: string, @Body() body: unknown) {
+    return this.workouts.updateExerciseNote(request.authSubject, id, body);
+  }
 }

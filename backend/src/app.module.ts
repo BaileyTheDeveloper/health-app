@@ -5,9 +5,10 @@ import { AppService } from './app.service';
 import { ProfilesModule } from './profiles.module';
 import { NutritionModule } from './nutrition.module';
 import { WorkoutsModule } from './workouts.module';
+import { TrackingModule } from './tracking.module';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true }), ProfilesModule, NutritionModule, WorkoutsModule],
+  imports: [ConfigModule.forRoot({ isGlobal: true }), ProfilesModule, NutritionModule, WorkoutsModule, TrackingModule],
   controllers: [AppController],
   providers: [AppService],
 })

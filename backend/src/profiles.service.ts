@@ -9,6 +9,7 @@ const preferencesSchema = z.object({
   massUnit: z.enum(['KG', 'LB']),
   foodUnit: z.enum(['GRAM', 'OZ', 'SERVING']),
   theme: z.enum(['LIGHT', 'DARK', 'SYSTEM']),
+  restTimerSeconds: z.number().int().min(15).max(3600).optional().default(90),
 });
 
 const goalSchema = z.object({
@@ -49,6 +50,7 @@ export class ProfilesService {
         massUnit: parsed.data.massUnit as MassUnit,
         foodUnit: parsed.data.foodUnit as FoodUnit,
         theme: parsed.data.theme as Theme,
+        restTimerSeconds: parsed.data.restTimerSeconds,
       },
     });
   }

@@ -114,6 +114,15 @@ Mobile UI -> authenticated REST API -> domain services -> PostgreSQL. Third-part
 - Estimated 1RM uses the Epley formula: weight × (1 + reps / 30).
 - Records remain exercise- and user-specific and are recalculated from historical snapshots.
 
+## Phase 5 remaining enhancements (2026-12-29)
+
+- Rest timers use a profile-configurable seconds duration and run locally during active workouts.
+- Workout session notes and session-exercise notes are owner-scoped text fields.
+- Progress displays simple accessible bars for body weight, water, and workout volume.
+- Body weight is stored in kilograms with local dates and one entry per profile/date.
+- Water is stored in milliliters with local dates and one entry per profile/date.
+- Switching body-weight display units does not rewrite canonical kilogram storage.
+
 ## Text-only media policy (2026-12-29)
 
 - Textual exercise descriptions and instructions are stored in PostgreSQL and may be edited by users.
