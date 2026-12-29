@@ -80,3 +80,12 @@ Mobile UI -> authenticated REST API -> domain services -> PostgreSQL. Third-part
 - The mobile app persists Supabase sessions with AsyncStorage and supports sign-up, sign-in, password recovery, sign-out, profile preferences, and account-deletion requests.
 - PostgreSQL stores `UserProfile` and `NutritionGoal` records with owner-scoped auth subjects, soft deletion, and 6-decimal goal values.
 - Complete authentication-account deletion requires `SUPABASE_SERVICE_ROLE_KEY` in `backend/.env`. This value must remain server-only and must not be added to mobile or source-control files.
+
+## Phase 2 manual foods and diary (2026-12-28)
+
+- Manual foods use per-100-g or per-serving nutrient bases with nullable serving mass and nutrients.
+- Diary entries preserve immutable food snapshots and computed nutrient snapshots.
+- Canonical quantity and nutrients use PostgreSQL Decimal values and decimal.js scaling.
+- Serving quantities require known serving mass where mass conversion is needed; unknown serving mass is never inferred.
+- Daily totals are recalculated from active, owner-scoped diary entries.
+- Text search and barcode lookup remain deferred to Phase 3.

@@ -23,6 +23,23 @@ enum Theme {
   SYSTEM
 }
 
+enum MealCategory {
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+}
+
+enum FoodBasisType {
+  PER_100G
+  PER_SERVING
+}
+
+enum DiarySource {
+  MANUAL
+  PROVIDER
+}
+
 model UserProfile {
   id          String   @id @default(cuid())
   authSubject String   @unique
@@ -34,6 +51,8 @@ model UserProfile {
   updatedAt   DateTime @updatedAt
   deletedAt   DateTime?
   goals       NutritionGoal[]
+  foods       Food[]
+  diaryEntries DiaryEntry[]
 
   @@index([deletedAt])
 }
@@ -54,4 +73,50 @@ model NutritionGoal {
   @@unique([profileId, effectiveDate])
   @@index([profileId, effectiveDate])
   @@index([deletedAt])
+}
+
+model Food {
+  id             String        @id @default(cuid())
+  ownerProfileId String?
+  ownerProfile   UserProfile?  @relation(fields: [ownerProfileId], references: [id], onDelete: Cascade)
+  provider       String        @default("MANUAL")
+  externalId     String?
+  name           String
+  barcode        String?
+  basisType      FoodBasisType
+  basisQuantity  Decimal       @db.Decimal(12, 6)
+  servingMassG   Decimal?      @db.Decimal(12, 6)
+  calories       Decimal?      @db.Decimal(12, 6)
+  proteinG       Decimal?      @db.Decimal(12, 6)
+  carbsG         Decimal?      @db.Decimal(12, 6)
+  fatG           Decimal?      @db.Decimal(12, 6)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  deletedAt      DateTime?
+  diaryEntries   DiaryEntry[]
+
+  @@index([ownerProfileId, deletedAt])
+  @@index([provider, externalId])
+  @@index([barcode])
+}
+
+model DiaryEntry {
+  id               String        @id @default(cuid())
+  profileId        String
+  profile          UserProfile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  foodId           String?
+  food             Food?         @relation(fields: [foodId], references: [id], onDelete: SetNull)
+  localDate        DateTime      @db.Date
+  mealCategory     MealCategory
+  source           DiarySource   @default(MANUAL)
+  foodSnapshot     Json
+  quantity         Decimal       @db.Decimal(12, 6)
+  selectedUnit     FoodUnit
+  computedNutrients Json
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  deletedAt        DateTime?
+
+  @@index([profileId, localDate, mealCategory])
+  @@index([profileId, deletedAt])
 }

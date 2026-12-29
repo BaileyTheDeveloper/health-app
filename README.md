@@ -63,3 +63,14 @@ Copy `.env.example` files to `.env` and provide real local values only outside s
 
 Configure `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `backend/.env`, and `EXPO_PUBLIC_SUPABASE_URL` plus `EXPO_PUBLIC_SUPABASE_ANON_KEY` in `mobile/.env`. The publishable mobile key is safe for client use. The Supabase service-role key must remain only in the backend environment and must never be committed or sent to the mobile app.
 
+## Phase 2 preview
+
+After authentication, open **Nutrition diary** from the Profile screen to:
+
+- Create manual foods using a per-100-g or per-serving basis
+- Log quantities in grams, ounces, or servings
+- View daily calories, protein, carbs, and fat totals
+- Delete diary entries
+
+Text/food-provider search and barcode lookup are not implemented yet.
+

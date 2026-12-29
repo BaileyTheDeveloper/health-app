@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { NavigationContainer } from "@react-navigation/native";
+import { NavigationContainer, useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import type { Session } from "@supabase/supabase-js";
 import { StatusBar } from "expo-status-bar";
@@ -8,6 +9,7 @@ import {
 	ActivityIndicator,
 	Alert,
 	Pressable,
+	ScrollView,
 	StyleSheet,
 	Text,
 	TextInput,
@@ -16,7 +18,14 @@ import {
 import { apiRequest } from "./src/lib/api";
 import { supabase } from "./src/lib/supabase";
 
-const Stack = createNativeStackNavigator();
+type RootStackParamList = {
+	Auth: undefined;
+	Profile: undefined;
+	Diary: undefined;
+	AddFood: undefined;
+};
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function getBrowserOrigin(): string | undefined {
 	if (typeof window === "undefined") return undefined;
@@ -30,6 +39,34 @@ type Profile = {
 	massUnit: "KG" | "LB";
 	foodUnit: "GRAM" | "OZ" | "SERVING";
 	theme: "LIGHT" | "DARK" | "SYSTEM";
+};
+
+type Food = {
+	id: string;
+	name: string;
+	basisType: "PER_100G" | "PER_SERVING";
+	basisQuantity: string;
+	servingMassG: string | null;
+	calories: string | null;
+	proteinG: string | null;
+	carbsG: string | null;
+	fatG: string | null;
+};
+
+type DiaryEntry = {
+	id: string;
+	mealCategory: "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK";
+	quantity: string;
+	selectedUnit: "GRAM" | "OZ" | "SERVING";
+	foodSnapshot: {
+		name?: string;
+	};
+	computedNutrients: {
+		calories: string | null;
+		proteinG: string | null;
+		carbsG: string | null;
+		fatG: string | null;
+	};
 };
 
 function AuthScreen({
@@ -177,6 +214,7 @@ function ProfileScreen({
 	session: Session;
 	onSignOut: () => void;
 }) {
+	const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 	const [profile, setProfile] = useState<Profile | null>(null);
 	const [busy, setBusy] = useState(true);
 
@@ -274,83 +312,243 @@ function ProfileScreen({
 			<Text accessibilityRole="header" style={styles.title}>
 				Profile
 			</Text>
-			<TextInput
-				accessibilityLabel="Time zone"
-				style={styles.input}
-				value={profile.timeZone}
-				onChangeText={(timeZone) =>
-					setProfile({ ...profile, timeZone })
-				}
-			/>
-			<View style={styles.choiceRow}>
-				{(["KG", "LB"] as const).map((unit) => (
-					<Pressable
-						key={unit}
-						accessibilityRole="button"
-						onPress={() => setProfile({ ...profile, massUnit: unit })}
-						style={[
-							styles.choice,
-							profile.massUnit === unit && styles.choiceActive,
-						]}
-					>
-						<Text>{unit}</Text>
-					</Pressable>
-				))}
-			</View>
-			<View style={styles.choiceRow}>
-				{(["GRAM", "OZ", "SERVING"] as const).map((unit) => (
-					<Pressable
-						key={unit}
-						accessibilityRole="button"
-						onPress={() => setProfile({ ...profile, foodUnit: unit })}
-						style={[
-							styles.choice,
-							profile.foodUnit === unit && styles.choiceActive,
-						]}
-					>
-						<Text>{unit}</Text>
-					</Pressable>
-				))}
-			</View>
-			<View style={styles.choiceRow}>
-				{(["LIGHT", "DARK", "SYSTEM"] as const).map((theme) => (
-					<Pressable
-						key={theme}
-						accessibilityRole="button"
-						onPress={() => setProfile({ ...profile, theme })}
-						style={[
-							styles.choice,
-							profile.theme === theme && styles.choiceActive,
-						]}
-					>
-						<Text>{theme}</Text>
-					</Pressable>
-				))}
-			</View>
-			<Pressable
-				accessibilityRole="button"
-				disabled={busy}
-				onPress={save}
-				style={styles.button}
-			>
-				<Text style={styles.buttonText}>Save preferences</Text>
-			</Pressable>
-			<Pressable
-				accessibilityRole="button"
-				onPress={async () => {
-					await supabase.auth.signOut();
-					onSignOut();
-				}}
-			>
-				<Text style={styles.link}>Sign out</Text>
-			</Pressable>
-			<Pressable
-				accessibilityRole="button"
-				onPress={deleteAccount}
-			>
-				<Text style={[styles.link, styles.danger]}>Delete account data</Text>
-			</Pressable>
+			<ScrollView>
+				<TextInput
+					accessibilityLabel="Time zone"
+					style={styles.input}
+					value={profile.timeZone}
+					onChangeText={(timeZone) =>
+						setProfile({ ...profile, timeZone })
+					}
+				/>
+				<View style={styles.choiceRow}>
+					{(["KG", "LB"] as const).map((unit) => (
+						<Pressable
+							key={unit}
+							accessibilityRole="button"
+							onPress={() => setProfile({ ...profile, massUnit: unit })}
+							style={[
+								styles.choice,
+								profile.massUnit === unit && styles.choiceActive,
+							]}
+						>
+							<Text>{unit}</Text>
+						</Pressable>
+					))}
+				</View>
+				<View style={styles.choiceRow}>
+					{(["GRAM", "OZ", "SERVING"] as const).map((unit) => (
+						<Pressable
+							key={unit}
+							accessibilityRole="button"
+							onPress={() => setProfile({ ...profile, foodUnit: unit })}
+							style={[
+								styles.choice,
+								profile.foodUnit === unit && styles.choiceActive,
+							]}
+						>
+							<Text>{unit}</Text>
+						</Pressable>
+					))}
+				</View>
+				<View style={styles.choiceRow}>
+					{(["LIGHT", "DARK", "SYSTEM"] as const).map((theme) => (
+						<Pressable
+							key={theme}
+							accessibilityRole="button"
+							onPress={() => setProfile({ ...profile, theme })}
+							style={[
+								styles.choice,
+								profile.theme === theme && styles.choiceActive,
+							]}
+						>
+							<Text>{theme}</Text>
+						</Pressable>
+					))}
+				</View>
+				<Pressable
+					accessibilityRole="button"
+					onPress={() => navigation.navigate("Diary")}
+					style={styles.button}
+				>
+					<Text style={styles.buttonText}>Nutrition diary</Text>
+				</Pressable>
+				<Pressable
+					accessibilityRole="button"
+					disabled={busy}
+					onPress={save}
+					style={styles.button}
+				>
+					<Text style={styles.buttonText}>Save preferences</Text>
+				</Pressable>
+				<Pressable
+					accessibilityRole="button"
+					onPress={async () => {
+						await supabase.auth.signOut();
+						onSignOut();
+					}}
+				>
+					<Text style={styles.link}>Sign out</Text>
+				</Pressable>
+				<Pressable
+					accessibilityRole="button"
+					onPress={deleteAccount}
+				>
+					<Text style={[styles.link, styles.danger]}>Delete account data</Text>
+				</Pressable>
+			</ScrollView>
 		</View>
+	);
+}
+
+function AddFoodScreen({ session }: { session: Session }) {
+	const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+	const [name, setName] = useState("");
+	const [basisType, setBasisType] = useState<"PER_100G" | "PER_SERVING">("PER_100G");
+	const [servingMassG, setServingMassG] = useState("");
+	const [calories, setCalories] = useState("");
+	const [proteinG, setProteinG] = useState("");
+	const [carbsG, setCarbsG] = useState("");
+	const [fatG, setFatG] = useState("");
+	const [busy, setBusy] = useState(false);
+
+	const save = async () => {
+		setBusy(true);
+		try {
+			await apiRequest<Food>("/foods", session.access_token, {
+				method: "POST",
+				body: JSON.stringify({
+					name,
+					basisType,
+					basisQuantity: basisType === "PER_100G" ? 100 : 1,
+					servingMassG: servingMassG.trim() ? Number(servingMassG) : null,
+					calories: calories.trim() ? Number(calories) : null,
+					proteinG: proteinG.trim() ? Number(proteinG) : null,
+					carbsG: carbsG.trim() ? Number(carbsG) : null,
+					fatG: fatG.trim() ? Number(fatG) : null,
+				}),
+			});
+			Alert.alert("Saved", "Manual food created.");
+			navigation.goBack();
+		} catch (error) {
+			Alert.alert("Save error", error instanceof Error ? error.message : "Unable to save food.");
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	return (
+		<ScrollView contentContainerStyle={styles.screenScrollable}>
+			<Text accessibilityRole="header" style={styles.title}>Add manual food</Text>
+			<TextInput accessibilityLabel="Food name" placeholder="Food name" style={styles.input} value={name} onChangeText={setName} />
+			<View style={styles.choiceRow}>
+				{(["PER_100G", "PER_SERVING"] as const).map((basis) => (
+					<Pressable key={basis} accessibilityRole="button" onPress={() => setBasisType(basis)} style={[styles.choice, basisType === basis && styles.choiceActive]}>
+						<Text>{basis === "PER_100G" ? "Per 100 g" : "Per serving"}</Text>
+					</Pressable>
+				))}
+			</View>
+			<TextInput accessibilityLabel="Serving mass grams" keyboardType="decimal-pad" placeholder="Serving mass (g, optional)" style={styles.input} value={servingMassG} onChangeText={setServingMassG} />
+			<TextInput accessibilityLabel="Calories" keyboardType="decimal-pad" placeholder="Calories" style={styles.input} value={calories} onChangeText={setCalories} />
+			<TextInput accessibilityLabel="Protein grams" keyboardType="decimal-pad" placeholder="Protein (g)" style={styles.input} value={proteinG} onChangeText={setProteinG} />
+			<TextInput accessibilityLabel="Carbohydrate grams" keyboardType="decimal-pad" placeholder="Carbs (g)" style={styles.input} value={carbsG} onChangeText={setCarbsG} />
+			<TextInput accessibilityLabel="Fat grams" keyboardType="decimal-pad" placeholder="Fat (g)" style={styles.input} value={fatG} onChangeText={setFatG} />
+			<Pressable accessibilityRole="button" disabled={busy} onPress={save} style={styles.button}><Text style={styles.buttonText}>Save food</Text></Pressable>
+		</ScrollView>
+	);
+}
+
+function DiaryScreen({ session }: { session: Session }) {
+	const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+	const [localDate, setLocalDate] = useState(new Date().toISOString().slice(0, 10));
+	const [foods, setFoods] = useState<Food[]>([]);
+	const [entries, setEntries] = useState<DiaryEntry[]>([]);
+	const [totals, setTotals] = useState({ calories: "0", proteinG: "0", carbsG: "0", fatG: "0" });
+	const [foodId, setFoodId] = useState("");
+	const [quantity, setQuantity] = useState("100");
+	const [unit, setUnit] = useState<"GRAM" | "OZ" | "SERVING">("GRAM");
+	const [meal, setMeal] = useState<"BREAKFAST" | "LUNCH" | "DINNER" | "SNACK">("BREAKFAST");
+	const [busy, setBusy] = useState(false);
+
+	const load = async () => {
+		setBusy(true);
+		try {
+			const [foodList, diary] = await Promise.all([
+				apiRequest<Food[]>("/foods", session.access_token),
+				apiRequest<{ entries: DiaryEntry[]; totals: typeof totals }>(`/diary?date=${encodeURIComponent(localDate)}`, session.access_token),
+			]);
+			setFoods(foodList);
+			setEntries(diary.entries);
+			setTotals(diary.totals);
+			if (!foodId && foodList.length > 0) setFoodId(foodList[0].id);
+		} catch (error) {
+			Alert.alert("Diary error", error instanceof Error ? error.message : "Unable to load diary.");
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	useEffect(() => { void load(); }, [session.access_token, localDate]);
+
+	const addEntry = async () => {
+		if (!foodId) {
+			Alert.alert("Add a food", "Create a manual food before logging a diary entry.");
+			return;
+		}
+		setBusy(true);
+		try {
+			await apiRequest("/diary", session.access_token, {
+				method: "POST",
+				body: JSON.stringify({ foodId, localDate, mealCategory: meal, quantity: Number(quantity), selectedUnit: unit }),
+			});
+			await load();
+		} catch (error) {
+			Alert.alert("Log error", error instanceof Error ? error.message : "Unable to log entry.");
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const deleteEntry = async (id: string) => {
+		try {
+			await apiRequest(`/diary/${id}`, session.access_token, { method: "DELETE" });
+			await load();
+		} catch (error) {
+			Alert.alert("Delete error", error instanceof Error ? error.message : "Unable to delete entry.");
+		}
+	};
+
+	return (
+		<ScrollView contentContainerStyle={styles.screenScrollable}>
+			<Text accessibilityRole="header" style={styles.title}>Nutrition diary</Text>
+			<TextInput accessibilityLabel="Diary date" style={styles.input} value={localDate} onChangeText={setLocalDate} />
+			<View style={styles.totalsCard}>
+				<Text>Calories: {totals.calories}</Text>
+				<Text>Protein: {totals.proteinG} g</Text>
+				<Text>Carbs: {totals.carbsG} g</Text>
+				<Text>Fat: {totals.fatG} g</Text>
+			</View>
+			<Pressable accessibilityRole="button" onPress={() => navigation.navigate("AddFood")} style={styles.button}><Text style={styles.buttonText}>Add manual food</Text></Pressable>
+			<Text style={styles.sectionTitle}>Log food</Text>
+			{foods.length === 0 ? <Text>No foods available. Add a manual food first.</Text> : (
+				<View>
+					<View style={styles.choiceRow}>{foods.map((food) => <Pressable key={food.id} accessibilityRole="button" onPress={() => setFoodId(food.id)} style={[styles.choice, foodId === food.id && styles.choiceActive]}><Text>{food.name}</Text></Pressable>)}</View>
+					<TextInput accessibilityLabel="Quantity" keyboardType="decimal-pad" style={styles.input} value={quantity} onChangeText={setQuantity} />
+					<View style={styles.choiceRow}>{(["GRAM", "OZ", "SERVING"] as const).map((value) => <Pressable key={value} accessibilityRole="button" onPress={() => setUnit(value)} style={[styles.choice, unit === value && styles.choiceActive]}><Text>{value}</Text></Pressable>)}</View>
+					<View style={styles.choiceRow}>{(["BREAKFAST", "LUNCH", "DINNER", "SNACK"] as const).map((value) => <Pressable key={value} accessibilityRole="button" onPress={() => setMeal(value)} style={[styles.choice, meal === value && styles.choiceActive]}><Text>{value}</Text></Pressable>)}</View>
+					<Pressable accessibilityRole="button" disabled={busy} onPress={addEntry} style={styles.button}><Text style={styles.buttonText}>Log entry</Text></Pressable>
+				</View>
+			)}
+			<Text style={styles.sectionTitle}>Entries</Text>
+			{busy ? <ActivityIndicator /> : entries.length === 0 ? <Text>No entries for this date.</Text> : entries.map((entry) => (
+				<View key={entry.id} style={styles.entryCard}>
+					<Text style={styles.entryName}>{entry.foodSnapshot.name ?? "Food"}</Text>
+					<Text>{entry.mealCategory} · {entry.quantity} {entry.selectedUnit}</Text>
+					<Text>{entry.computedNutrients.calories ?? "—"} kcal · {entry.computedNutrients.proteinG ?? "—"} g protein</Text>
+					<Pressable accessibilityRole="button" onPress={() => void deleteEntry(entry.id)}><Text style={styles.danger}>Delete</Text></Pressable>
+				</View>
+			))}
+		</ScrollView>
 	);
 }
 
@@ -370,9 +568,17 @@ export default function App() {
 		<NavigationContainer>
 			<Stack.Navigator>
 				{session ? (
-					<Stack.Screen name="Profile">
-						{() => <ProfileScreen session={session} onSignOut={() => setSession(null)} />}
-					</Stack.Screen>
+					<>
+						<Stack.Screen name="Profile">
+							{() => <ProfileScreen session={session} onSignOut={() => setSession(null)} />}
+						</Stack.Screen>
+						<Stack.Screen name="Diary">
+							{() => <DiaryScreen session={session} />}
+						</Stack.Screen>
+						<Stack.Screen name="AddFood">
+							{() => <AddFoodScreen session={session} />}
+						</Stack.Screen>
+					</>
 				) : (
 					<Stack.Screen name="Auth">
 						{() => <AuthScreen mode={mode} setMode={setMode} />}
@@ -443,5 +649,35 @@ const styles = StyleSheet.create({
 	choiceActive: {
 		backgroundColor: "#dbe8ff",
 		borderColor: "#174ea6",
+	},
+	screenScrollable: {
+		flexGrow: 1,
+		backgroundColor: "#fff",
+		alignItems: "stretch",
+		padding: 24,
+	},
+	totalsCard: {
+		borderWidth: 1,
+		borderColor: "#ddd",
+		borderRadius: 10,
+		padding: 12,
+		marginBottom: 12,
+		gap: 4,
+	},
+	sectionTitle: {
+		fontSize: 18,
+		fontWeight: "700",
+		marginVertical: 12,
+	},
+	entryCard: {
+		borderWidth: 1,
+		borderColor: "#ddd",
+		borderRadius: 10,
+		padding: 12,
+		marginBottom: 10,
+	},
+	entryName: {
+		fontSize: 16,
+		fontWeight: "700",
 	},
 });
