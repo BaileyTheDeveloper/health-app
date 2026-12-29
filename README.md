@@ -94,7 +94,7 @@ The Workouts screen supports:
 - Creating custom exercises
 - Creating and starting three-set routines
 - Starting blank workouts
-- Recording performed reps and kilograms
+- Recording performed reps and weight in the profile-selected KG or LB unit
 - Completing sessions and viewing workout history
 
 Routine edits do not overwrite completed workout session snapshots.

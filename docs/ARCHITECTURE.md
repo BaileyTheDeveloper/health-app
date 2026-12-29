@@ -119,3 +119,10 @@ Mobile UI -> authenticated REST API -> domain services -> PostgreSQL. Third-part
 - Textual exercise descriptions and instructions are stored in PostgreSQL and may be edited by users.
 - No images, videos, or rich media are to be used in exercise or routine templates.
 - Media rights and sourcing are to be determined for any future inclusion of non-text content.
+
+## Workout mass units (2026-12-29)
+
+- The profile `KG`/`LB` preference controls workout input and display units.
+- Workout target weights and performed-set weights are converted to kilograms before API storage.
+- Personal-record calculations and routine templates use canonical kilograms.
+- Switching preferences does not rewrite historical kilogram values.

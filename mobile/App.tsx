@@ -736,20 +736,23 @@ function WorkoutsScreen({ session }: { session: Session }) {
 	const [performedWeight, setPerformedWeight] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [records, setRecords] = useState<PersonalRecord[]>([]);
+	const [massUnit, setMassUnit] = useState<"KG" | "LB">("KG");
 
 	const load = async () => {
 		setBusy(true);
 		try {
-			const [exerciseList, routineList, sessionHistory, personalRecords] = await Promise.all([
+			const [exerciseList, routineList, sessionHistory, personalRecords, profile] = await Promise.all([
 				apiRequest<WorkoutExercise[]>("/exercises", session.access_token),
 				apiRequest<Routine[]>("/routines", session.access_token),
 				apiRequest<WorkoutSession[]>("/workout-sessions", session.access_token),
 				apiRequest<PersonalRecord[]>("/personal-records", session.access_token),
+				apiRequest<Profile>("/profiles/me", session.access_token),
 			]);
 			setExercises(exerciseList);
 			setRoutines(routineList);
 			setHistory(sessionHistory);
 			setRecords(personalRecords);
+			setMassUnit(profile.massUnit);
 			if (!selectedExerciseId && exerciseList.length > 0) setSelectedExerciseId(exerciseList[0].id);
 		} catch (error) {
 			Alert.alert("Workout error", error instanceof Error ? error.message : "Unable to load workouts.");
@@ -780,14 +783,17 @@ function WorkoutsScreen({ session }: { session: Session }) {
 			return;
 		}
 		try {
+			const targetWeightKg = targetWeight
+				? preferredToKilograms(Number(targetWeight), massUnit)
+				: null;
 			await apiRequest("/routines", session.access_token, {
 				method: "POST",
 				body: JSON.stringify({
 					name: routineName,
 					exercises: [{ exerciseId: selectedExerciseId, sets: [
-						{ targetReps: Number(targetReps) || null, targetWeightKg: targetWeight ? Number(targetWeight) : null },
-						{ targetReps: Number(targetReps) || null, targetWeightKg: targetWeight ? Number(targetWeight) : null },
-						{ targetReps: Number(targetReps) || null, targetWeightKg: targetWeight ? Number(targetWeight) : null },
+						{ targetReps: Number(targetReps) || null, targetWeightKg },
+						{ targetReps: Number(targetReps) || null, targetWeightKg },
+						{ targetReps: Number(targetReps) || null, targetWeightKg },
 					] }],
 				}),
 			});
@@ -812,9 +818,12 @@ function WorkoutsScreen({ session }: { session: Session }) {
 
 	const addSet = async (sessionExerciseId: string) => {
 		try {
+			const weightKg = performedWeight
+				? preferredToKilograms(Number(performedWeight), massUnit)
+				: null;
 			await apiRequest(`/workout-sessions/exercises/${sessionExerciseId}/sets`, session.access_token, {
 				method: "POST",
-				body: JSON.stringify({ reps: performedReps ? Number(performedReps) : null, weightKg: performedWeight ? Number(performedWeight) : null, completed: true }),
+				body: JSON.stringify({ reps: performedReps ? Number(performedReps) : null, weightKg, completed: true }),
 			});
 			if (activeSession) {
 				const refreshed = await apiRequest<WorkoutSession[]>("/workout-sessions", session.access_token).then((sessions) => sessions.find((item) => item.id === activeSession.id));
@@ -856,7 +865,7 @@ function WorkoutsScreen({ session }: { session: Session }) {
 			<Text style={styles.sectionTitle}>Create routine</Text>
 			<TextInput accessibilityLabel="Routine name" placeholder="Routine name" style={styles.input} value={routineName} onChangeText={setRoutineName} />
 			<TextInput accessibilityLabel="Target reps" keyboardType="number-pad" placeholder="Target reps per set" style={styles.input} value={targetReps} onChangeText={setTargetReps} />
-			<TextInput accessibilityLabel="Target weight kg" keyboardType="decimal-pad" placeholder="Target weight kg (optional)" style={styles.input} value={targetWeight} onChangeText={setTargetWeight} />
+			<TextInput accessibilityLabel={`Target weight ${massUnit}`} keyboardType="decimal-pad" placeholder={`Target weight ${massUnit} (optional)`} style={styles.input} value={targetWeight} onChangeText={setTargetWeight} />
 			<Pressable accessibilityRole="button" onPress={createRoutine} style={styles.button}><Text style={styles.buttonText}>Create 3-set routine</Text></Pressable>
 			<Text style={styles.sectionTitle}>Routines</Text>
 			{routines.map((routine) => (
@@ -873,9 +882,9 @@ function WorkoutsScreen({ session }: { session: Session }) {
 						<View key={exercise.id} style={styles.entryCard}>
 							<Text style={styles.entryName}>{exercise.exerciseSnapshot.name}</Text>
 							<TextInput accessibilityLabel="Performed reps" keyboardType="number-pad" placeholder="Reps" style={styles.input} value={performedReps} onChangeText={setPerformedReps} />
-							<TextInput accessibilityLabel="Performed weight kg" keyboardType="decimal-pad" placeholder="Weight kg" style={styles.input} value={performedWeight} onChangeText={setPerformedWeight} />
+							<TextInput accessibilityLabel={`Performed weight ${massUnit}`} keyboardType="decimal-pad" placeholder={`Weight ${massUnit}`} style={styles.input} value={performedWeight} onChangeText={setPerformedWeight} />
 							<Pressable accessibilityRole="button" onPress={() => addSet(exercise.id)} style={styles.buttonSmall}><Text style={styles.buttonTextSmall}>Add set</Text></Pressable>
-							{exercise.sets.map((set) => <Text key={set.id}>Set {set.setOrder + 1}: {set.reps ?? '—'} reps · {set.weightKg ?? '—'} kg</Text>)}
+							{exercise.sets.map((set) => <Text key={set.id}>Set {set.setOrder + 1}: {set.reps ?? '—'} reps · {formatWorkoutWeight(set.weightKg, massUnit)} {massUnit}</Text>)}
 						</View>
 					))}
 					<Pressable accessibilityRole="button" onPress={completeSession} style={styles.button}><Text style={styles.buttonText}>Complete workout</Text></Pressable>
@@ -885,9 +894,9 @@ function WorkoutsScreen({ session }: { session: Session }) {
 			{records.length === 0 ? <Text>No personal records yet.</Text> : records.map((record) => (
 				<View key={record.exerciseId} style={styles.entryCard}>
 					<Text style={styles.entryName}>{record.exerciseName}</Text>
-					<Text>Max weight: {record.maxWeightKg === null ? '—' : `${record.maxWeightKg} kg`}</Text>
-					<Text>Max reps: {record.maxReps === null ? '—' : `${record.maxReps}${record.maxRepsWeightKg === null ? '' : ` at ${record.maxRepsWeightKg} kg`}`}</Text>
-					<Text>Estimated 1RM: {record.estimated1RmKg === null ? '—' : `${record.estimated1RmKg} kg`}</Text>
+					<Text>Max weight: {record.maxWeightKg === null ? '—' : `${formatWorkoutWeight(record.maxWeightKg, massUnit)} ${massUnit}`}</Text>
+					<Text>Max reps: {record.maxReps === null ? '—' : `${record.maxReps}${record.maxRepsWeightKg === null ? '' : ` at ${formatWorkoutWeight(record.maxRepsWeightKg, massUnit)} ${massUnit}`}`}</Text>
+					<Text>Estimated 1RM: {record.estimated1RmKg === null ? '—' : `${formatWorkoutWeight(record.estimated1RmKg, massUnit)} ${massUnit}`}</Text>
 				</View>
 			))}
 			<Text style={styles.sectionTitle}>History</Text>
@@ -1061,6 +1070,24 @@ const styles = StyleSheet.create({
 		fontSize: 14,
 	},
 });
+
+const KG_PER_LB = 0.45359237;
+
+export function kilogramsToPreferred(value: number, unit: "KG" | "LB"): number {
+	return unit === "LB" ? value / KG_PER_LB : value;
+}
+
+export function preferredToKilograms(value: number, unit: "KG" | "LB"): number {
+	return unit === "LB" ? value * KG_PER_LB : value;
+}
+
+function formatWorkoutWeight(value: string | number | null | undefined, unit: "KG" | "LB"): string {
+	if (value === null || value === undefined || value === "") return "—";
+	const numeric = typeof value === "number" ? value : Number(value);
+	if (!Number.isFinite(numeric)) return "—";
+	const converted = kilogramsToPreferred(numeric, unit);
+	return converted.toFixed(converted >= 100 ? 1 : 2).replace(/\.?0+$/, "");
+}
 
 export function formatWholeNutrition(value: string | number | null | undefined): string {
 	if (value === null || value === undefined || value === "") return "—";
