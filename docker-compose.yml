@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: health_app
+      POSTGRES_USER: health_app
+      POSTGRES_PASSWORD: health_app
+    ports:
+      - "55432:5432"
+    volumes:
+      - health_app_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U health_app -d health_app"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  health_app_postgres:

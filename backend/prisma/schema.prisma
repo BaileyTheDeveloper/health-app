@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MassUnit {
+  KG
+  LB
+}
+
+enum FoodUnit {
+  GRAM
+  OZ
+  SERVING
+}
+
+enum Theme {
+  LIGHT
+  DARK
+  SYSTEM
+}
+
+model UserProfile {
+  id          String   @id @default(cuid())
+  authSubject String   @unique
+  timeZone    String   @default("UTC")
+  massUnit    MassUnit @default(KG)
+  foodUnit    FoodUnit @default(GRAM)
+  theme       Theme    @default(SYSTEM)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+  goals       NutritionGoal[]
+
+  @@index([deletedAt])
+}
+
+model NutritionGoal {
+  id            String   @id @default(cuid())
+  profileId     String
+  profile       UserProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  effectiveDate DateTime @db.Date
+  calories      Decimal? @db.Decimal(12, 6)
+  proteinG      Decimal? @db.Decimal(12, 6)
+  carbsG        Decimal? @db.Decimal(12, 6)
+  fatG          Decimal? @db.Decimal(12, 6)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  deletedAt     DateTime?
+
+  @@unique([profileId, effectiveDate])
+  @@index([profileId, effectiveDate])
+  @@index([deletedAt])
+}

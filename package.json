@@ -1,0 +1,22 @@
+{
+  "name": "health-app",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "mobile"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=backend && npm run typecheck --workspace=mobile",
+    "format": "npm run format --workspace=backend",
+    "lint": "npm run lint --workspace=backend",
+    "test": "npm run test --workspace=backend && npm run test:e2e --workspace=backend && npm run test --workspace=mobile",
+    "typecheck": "npm run typecheck --workspace=backend && npm run typecheck --workspace=mobile",
+    "start:backend": "npm run start:dev --workspace=backend",
+    "start:mobile": "npm run start --workspace=mobile",
+    "start:mobile:web": "npm run web --workspace=mobile"
+  },
+  "engines": {
+    "node": ">=26.0.0",
+    "npm": ">=9.0.0"
+  }
+}
