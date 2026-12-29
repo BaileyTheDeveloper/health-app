@@ -530,8 +530,13 @@ function DiaryScreen({ session }: { session: Session }) {
 	};
 
 	const lookupBarcode = async () => {
+		const normalizedBarcode = barcode.trim();
+		if (!/^\d{8,14}$/.test(normalizedBarcode)) {
+			Alert.alert("Invalid barcode", "Enter a numeric barcode containing 8 to 14 digits.");
+			return;
+		}
 		try {
-			const result = await apiRequest<{ unavailable: boolean; food: ProviderFood | null }>(`/foods/barcode/${encodeURIComponent(barcode)}`, session.access_token);
+			const result = await apiRequest<{ unavailable: boolean; food: ProviderFood | null }>(`/foods/barcode/${encodeURIComponent(normalizedBarcode)}`, session.access_token);
 			if (result.unavailable) Alert.alert("Provider unavailable", "Try manual entry.");
 			else if (!result.food) Alert.alert("No match", "No provider product was found.");
 			else setProviderResults([result.food]);

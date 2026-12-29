@@ -9,7 +9,7 @@ describe('OpenFoodFactsAdapter', () => {
       product: {
         code: '012345',
         product_name: 'Test food',
-        nutriments: { 'energy-kcal_100g': 200, proteins_100g: 10 },
+        nutriments: { 'energy-kcal_100g': '200', proteins_100g: '10' },
       },
     }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
 
